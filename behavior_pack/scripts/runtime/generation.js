@@ -1,3 +1,5 @@
+import { capture, discardSnapshot } from "./terrain.js";
+import { additions } from "./design.js";
 import { BlockVolume, GameMode, system, world } from "@minecraft/server";
 import { add, intersects, NS } from "../core/types.js";
 import { FLOOR_STEP, MODULE } from "../generation/planner.js";
@@ -8,6 +10,12 @@ import { itemFor, lootTable, PIECES, SLOTS, standTag } from "../generation/armou
 import { facilities, levelGrids, mark, save } from "./store.js";
 import { delay, dim, fill, loaded, report, set, tell } from "./world.js";
 const active = new Set();
+const pauses = new Set();
+export function pause(f) {
+    if (!active.has(f.id))
+        throw Error("Construction is no longer running.");
+    pauses.add(f.id);
+}
 const PAUSED = "Build paused because its chunks unloaded. Return here and use Resume in the deployment device.";
 /** The ground a facility levels: the bunker's pad, or the estate's compound and its margin. */
 const padOf = (f) => f.type === "estate" ? ESTATE_PAD : PAD;
@@ -158,6 +166,11 @@ function fittings(f) {
  *  down to the deepest permitted fill, and lay a matching surface. */
 function earthworks(f) {
     // Facilities deployed before levelling existed resume their build without it.
+    if (f.design === "ocean") {
+        const d = dim(f), p = (x, y, z) => add(f.origin, { x, y, z });
+        return [() => fill(d, p(5, 0, -5), p(29, 9, 19), "steel_plate"),
+            () => fill(d, p(6, 1, -4), p(28, 8, 18), "minecraft:air")];
+    }
     if (!f.ground)
         return [];
     const d = dim(f), o = f.origin, y = o.y, [top, under] = padMaterial(f.ground), ops = [], pad = padOf(f);
@@ -203,7 +216,7 @@ const COVERABLE = [...LOOSE, "minecraft:short_grass", "minecraft:tall_grass", "m
  *  column is built from just above the ground or a structure's roof; beyond it the skirts are only
  *  laid into air and water, so they drape over the surrounding terrain instead of cutting it. */
 function mountain(f) {
-    if (!f.charges || f.type !== "bunker")
+    if (f.design === "ocean" || !f.charges || f.type !== "bunker")
         return [];
     const d = dim(f), o = f.origin, [top, under] = padMaterial(f.ground ?? "minecraft:grass_block"), ops = [];
     const core = under === "minecraft:dirt" ? "minecraft:stone" : under, edge = { ignoreChunkBoundErrors: true };
@@ -343,7 +356,7 @@ function grounds(f) {
  *  since one box round both would pass the game's 100-chunk limit for an estate. */
 function siteAreas(type) {
     const exits = exitCandidates(type === "estate" ? ESTATE_SEARCH : undefined), xs = exits.map(c => c.x), zs = exits.map(c => c.z);
-    return [type === "estate" ? ESTATE_PAD : PAD, { x0: Math.min(JUNCTION.x, ...xs) - SITE, x1: Math.max(JUNCTION.x, ...xs) + SITE,
+    return [type === "estate" ? ESTATE_PAD : MOUNTAIN, { x0: Math.min(JUNCTION.x, ...xs) - SITE, x1: Math.max(JUNCTION.x, ...xs) + SITE,
             z0: Math.min(JUNCTION.z, ...zs) - SITE, z1: Math.max(JUNCTION.z, ...zs) + SITE }];
 }
 const LOAD_TICKS = 300;
@@ -417,6 +430,8 @@ export function build(f, player) {
         throw Error("Deployment is Creative-only.");
     if (!player.isValid || player.dimension.id !== f.dimension)
         throw Error("Return to the facility dimension before starting construction.");
+    if (f.snapshot?.restoring || f.phase === "ready" || (f.owner && player.id !== f.owner))
+        throw Error("Cannot resume this construction.");
     if (active.has(f.id))
         throw Error("This facility is already being built.");
     if (facilities.size >= 16 && !facilities.has(f.id))
@@ -443,7 +458,7 @@ export function build(f, player) {
             throw Error(PAUSED);
         world.structureManager.place(NS + (m.template.includes("/") ? m.template : "bunker/" + m.template), d, m.pos, { includeEntities: false });
     }));
-    ops.push(...installations(f), ...armoury(f), ...mountain(f), ...charges(f));
+    ops.push(...installations(f), ...armoury(f), ...mountain(f), ...charges(f), ...additions(f));
     const previous = f.phase;
     f.phase = "building";
     try {
@@ -457,6 +472,13 @@ export function build(f, player) {
     active.add(f.id);
     const task = system.runInterval(() => {
         try {
+            if (pauses.delete(f.id))
+                throw Error("Build paused. Use the device to resume or restore terrain.");
+            if (capture(f)) {
+                if (player.isValid)
+                    player.onScreenDisplay.setActionBar("Saving terrain " + f.snapshot.captured + "/" + f.snapshot.tiles.length);
+                return;
+            }
             if (f.buildStep >= ops.length) {
                 f.phase = "ready";
                 levelGrids(f);
@@ -464,9 +486,13 @@ export function build(f, player) {
                 active.delete(f.id);
                 system.clearRun(task);
                 releaseSite(d, f.id);
+                if (f.snapshot) {
+                    discardSnapshot(f);
+                    mark(f);
+                }
                 // Messaging a departed player throws; a finished build must not fall into the failure path.
                 if (player.isValid)
-                    tell(player, f.type === "estate" ? `§aEstate ready: ${f.id}. The gate faces north (−Z); use its reader with a keycard, then the reader at the mansion's front door.`
+                    tell(player, f.design === "ocean" ? "§aStation ready. Descend from the forward dock above the lobby." : f.type === "estate" ? `§aEstate ready: ${f.id}. The gate faces north (−Z); use its reader with a keycard, then the reader at the mansion's front door.`
                         : `§aBunker ready: ${f.id}. Entrance faces north (−Z). Use the outside reader with a keycard.`);
                 return;
             }

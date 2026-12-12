@@ -2,9 +2,17 @@
 
 A Minecraft **Bedrock Edition** add-on that builds secret underground bunkers for you. Stand on open ground, use the **Facility Deployment Device**, and a multi-floor command bunker is dug out beneath you and buried under a mountain. It comes with keycard doors, an elevator, laser tripwires, alarm lockdowns, defence turrets, a hidden escape tunnel and a self-destruct sequence. You can also build a **fortified estate**: a walled mansion compound with its own bunker underneath.
 
-**Release: 0.2.4 alpha.** This release has the first two facilities from [`Secret_Facilities_Plan.md`](Secret_Facilities_Plan.md): the command bunker and the fortified estate. Automated checks pass, but import, rendering, sound, controller and touch input, and multiplayer have **not** yet been tested in a running game.
+**Release: 0.3.0 alpha.** Choose a command bunker, fortified estate, **Pelagic station**, **Summit complex** or **Hidden laboratory**. Automated checks pass, but import, rendering, sound, controller and touch input, and multiplayer have **not** yet been tested in a running game.
 
-**[Download the add-on](dist/Secret_Facilities_0.2.4.mcaddon)** · [Full play guide](docs/PLAY_GUIDE.md) · [Test checklist](docs/TESTING.md) · [Implementation status](docs/STATUS.md) · [Changelog](CHANGELOG.md)
+**[Download the add-on](dist/Secret_Facilities_0.3.0.mcaddon)** · [Full play guide](docs/PLAY_GUIDE.md) · [Test checklist](docs/TESTING.md) · [Implementation status](docs/STATUS.md) · [Changelog](CHANGELOG.md)
+
+### What's new in 0.3.0
+
+- Preview the footprint before building. Pause an unfinished deployment to resume or restore its original terrain. **Keep a world backup.** Restoration overwrites later edits in the saved volumes and cannot recover entities. Successful builds discard their snapshots.
+- Use the security console for live camera views, named player permissions, generator control, backup power, repairs and ambient sound settings.
+- Try the new animated lift gates, deck indicator and seeded passages between rooms. Older facilities retain their existing layout and card rules.
+
+[Read the deployment and operations guide](docs/PLAY_GUIDE.md#new-in-030) before starting. Earlier screenshots illustrate the original layouts and menus.
 
 ![Cross-section of a five-floor command bunker under its mountain, with the escape tunnel running to a remote exit](docs/readme/cross-section.png)
 
@@ -56,7 +64,7 @@ The pack also includes 47 custom construction and control blocks, seven custom i
 
 **You need:** Minecraft Bedrock Edition **1.21.90 or later** on Windows, iPhone, iPad, Android, Xbox or any other Bedrock platform. No experimental toggles should be required.
 
-1. **Download** [`Secret_Facilities_0.2.4.mcaddon`](dist/Secret_Facilities_0.2.4.mcaddon) from the `dist/` folder.
+1. **Download** [`Secret_Facilities_0.3.0.mcaddon`](dist/Secret_Facilities_0.3.0.mcaddon) from the `dist/` folder.
 2. **Import it into Minecraft:**
    - **Windows:** double-click the `.mcaddon` file. Minecraft opens and imports both packs.
    - **iPhone or iPad:** save the file to the Files app, tap it (or use **Share** and choose **Minecraft**).
@@ -104,7 +112,7 @@ Walk up the approach cut to the blast door on the north face of the mountain. Ke
 
 ### Keycards and doors
 
-Your **highest-clearance card anywhere in your inventory** is the one that counts. To test a lower clearance, remove the higher cards from your inventory first.
+The owner has full access. Named permissions override cards. For unlisted players in public mode, the **highest-clearance card anywhere in your inventory** is the one that counts. To test a lower clearance, remove the higher cards from your inventory first.
 
 | Card | Level | Opens |
 |---|---:|---|
@@ -160,7 +168,7 @@ The explosions are real and will hurt anyone still inside, so get out by the eme
 
 ### Debug scanner
 
-The Creative-only **Facility Debug Scanner** shows a nearby facility's ID, seed, bounds, floors and system counts. It can also reset security, test alert and lockdown, open or close every door, and switch every defence on or off.
+On new sites only the owner can use the scanner. The Creative-only **Facility Debug Scanner** shows a nearby facility's ID, seed, bounds, floors and system counts. It can also reset security, test alert and lockdown, open or close every door, and switch every defence on or off.
 
 ## The fortified estate
 
@@ -178,7 +186,7 @@ You get a walled, fenced and floodlit compound with a watchtower in each corner,
 | The device does nothing | You must be in Creative mode with both packs active on 1.21.90 or later. Check the content log for script errors |
 | "Part of the site has not loaded" | A world allows 10 ticking areas. Remove unused ones (`/tickingarea list`, `/tickingarea remove <name>`) or raise the simulation distance, then deploy again |
 | Build paused | Go back to the site and choose **Resume interrupted construction** |
-| A door or reader seems to ignore your card | Your highest card anywhere in your inventory is used. Remove black and master cards to test lower ones |
+| A door or reader seems to ignore your card | Check owner, private mode and named overrides first. Then check for higher cards elsewhere in your inventory |
 | Alarms keep going off | Disable the laser grids at a security console, or clear whatever is blocking a beam, then reset to Normal |
 | The elevator won't go | Stand on the cyan pad and make sure the destination pad is clear. Use the ladder if a floor isn't loaded |
 | A turret doesn't fire | Check the difficulty isn't Peaceful, the target is hostile and in range and sight, and the zone's mode |

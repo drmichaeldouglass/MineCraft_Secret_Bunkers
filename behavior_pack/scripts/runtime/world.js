@@ -95,3 +95,17 @@ export function turretBeam(d, a, b) {
     }
     catch { /* Unloaded. */ }
 }
+/** Owner and named permissions override cards. Explicit revocation survives a switch back to public access. */
+export function access(player, f) {
+    if (!f.owner)
+        return getClearance(player);
+    if (player.id === f.owner)
+        return 5;
+    const entry = f.members?.find(m => m.id === player.id);
+    if (entry)
+        return entry.level;
+    return f.privateAccess ? 0 : getClearance(player);
+}
+export function powered(f) {
+    return !f.power || (!f.power.isolated && !f.power.fault) || f.power.reserve > 0;
+}

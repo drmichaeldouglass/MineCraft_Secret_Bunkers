@@ -2,11 +2,49 @@
 
 ## First launch
 
-Open `dist/Secret_Facilities_0.2.4.mcaddon` using Minecraft Bedrock 1.21.90+. Both packs must be activated on the world. The behavior pack declares its resource-pack dependency.
+Open `dist/Secret_Facilities_0.3.0.mcaddon` using Minecraft Bedrock 1.21.90+. Both packs must be activated on the world. The behavior pack declares its resource-pack dependency.
 
 Use a Creative test world with cheats enabled. The device and scanner deliberately refuse Survival use. Normal keycards, readers, consoles, elevators and alarms are available in Survival after deployment.
 
 Get the starter kit with `/scriptevent secretfacilities:kit`, or use `/give @s secretfacilities:facility_deployment_device` and choose **Get development kit**. The kit includes the deployment device, debug scanner, all five keycards and spawn eggs for the laser and missile turrets. Existing kit items are not duplicated; overflow is dropped nearby if the inventory is full.
+
+## New in 0.3.0
+
+### Choose a site
+
+Open the Facility Deployment Device in Creative. The five choices share a lift, underground decks and a B1 escape route. The three new layouts use the command bunker core.
+
+| Facility | Where to deploy | What to look for |
+|---|---|---|
+| Command bunker | Open dry land | North portal under a generated mountain |
+| Fortified estate | Dry land with a wide, clear footprint | Walled mansion and underground bunker |
+| Pelagic station | Open ocean at least 12 blocks deep across the site | Two ladder docks. Descend from the forward dock seven blocks south of your starting block. The rear dock leads to B1. |
+| Summit complex | Dry land suitable for a command bunker | Climb the ladder west of the surface lift to a glazed lookout above the mountain |
+| Hidden laboratory | Dry land suitable for a command bunker | West passage off the surface lobby, specimen room and a specialised B2 research floor |
+
+Enable **Seeded connecting passages** to open shared walls between neighbouring rooms on the same deck. A second route links their doorways. Reusing a seed repeats these connections for the same design and depth. Disable this option for separate rooms.
+
+### Preview and undo
+
+Stay on your block until loading finishes. With preview enabled, cyan markers outline the reserved rectangle for 12 seconds. Fly up for a better view and return within 16 blocks of your starting position before confirming. The rectangle includes the escape route. It can be wider than the actual construction. Distant particles may be outside your view distance.
+
+**Use a backup world.** After confirmation the device saves terrain in sections before construction starts. Keep everyone and their belongings out of the work area until it finishes.
+
+1. Use the device near your build and choose **Pause construction**. A failed or interrupted build is already paused.
+2. Open the device again to **Resume interrupted construction** or **Restore original terrain**. Only the Creative owner can do this for a new build.
+3. To restore, move other players clear and confirm. The owner moves north of the site. If restoration stops, return to the site and retry restoration. Construction cannot resume once restoration starts.
+
+Restoration replaces **all block changes inside the saved volumes**, including edits you made after confirmation. It removes generated armour stands and facility turrets. It does not rewind other entities, dropped items, player inventories or changes outside those volumes. Completed builds discard their snapshots. Older builds have no snapshots.
+
+### Security console
+
+Use the console on the south wall of any underground lift lobby. The owner has full access even without a card. Facilities created before 0.3.0 retain card access and their original layouts. They can use the new camera menu. Ownership, backup power, repairs, lift gates and the new layouts apply to new deployments.
+
+- **Manage access** is owner-only. Select an online player or an existing entry. Assign level 1–4, revoke their access or remove their override. Level 4 includes self-destruct. Revocation blocks cards even if you later allow public card access. Private mode excludes unlisted players. Access rules govern the equipment. They do not prevent mining, walking through open doors or using the emergency ladder.
+- **Live cameras** shows the entrance and lift lobbies for eight seconds per view. Your character stays at the console. Walk away to exit early. Losing clearance or power ends the view.
+- **Power & maintenance** lets command users isolate and reconnect mains, repair equipment or toggle ambient sound and PA messages. The B1 generator panel is on the north wall west of the passage. Breaking it or isolating mains starts a 120-second reserve. The reserve runs while players are nearby and recharges by three seconds per second on mains.
+- **Blackout** stops the lift, cameras, grids and installed automatic defences. The ladder, manual door readers, emergency lighting and maintenance controls remain available. The generator must be present and mains connected to restore normal operation.
+- **Repair missing equipment** restores missing generator and lift panels, readers, consoles and alarm lamps in loaded chunks. In Survival a repair batch costs one redstone dust. Creative repairs are free. Clear obstructions first. Use a different deck's console if one is missing.
 
 ## Place a bunker
 
@@ -38,7 +76,7 @@ With defences, the gate turrets start ACTIVE and the watchtower and roof turrets
 
 ## Keycards
 
-The **highest-clearance card anywhere in your inventory** applies. You do not need to hold it. Remove the other cards to test a lower clearance. Master cards work only in Creative.
+For players without an override in public mode, the **highest-clearance card anywhere in your inventory** applies. You do not need to hold it. Remove the other cards to test a lower clearance. Master cards work only in Creative.
 
 | Card | Level | Typical access |
 |---|---:|---|
@@ -52,7 +90,7 @@ Doors start open inside the facility; alarms close them. The exterior blast door
 
 ## Elevators and escape routes
 
-Each floor has a cyan elevator pad in the central lobby. Stand on it, interact with the elevator panel in the steel control column beside it, and select a floor. The prototype plays a travel sound, waits briefly, then safely transfers the player. Clearance and destination occupancy are rechecked before arrival. Leaving the pad cancels travel. It does not have a physically moving cabin or animated cabin doors yet.
+Each floor has a cyan elevator pad in the central lobby. Stand on it, interact with the elevator panel in the steel control column beside it, and select a floor. The prototype plays a travel sound, waits briefly, then safely transfers the player. Clearance and destination occupancy are rechecked before arrival. Leaving the pad cancels travel. New lifts animate the departure and arrival gates and show deck progress. The ride uses a fade and teleport. Only one ride per facility can run at a time.
 
 The emergency ladder is on the east side of the lobby; it runs between every floor and the surface.
 

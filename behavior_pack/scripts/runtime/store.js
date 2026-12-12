@@ -107,3 +107,18 @@ export function load() {
         }
     }
 }
+/** Called only after all rollback tiles have been restored. Unlink the record before cleanup. */
+export function unregister(f) {
+    world.setDynamicProperty(INDEX, JSON.stringify(registeredIds().filter(id => id !== f.id)));
+    facilities.delete(f.id);
+    dirty.delete(f.id);
+    try {
+        const prefix = NS + f.id + ":";
+        for (const k of world.getDynamicPropertyIds())
+            if (k.startsWith(prefix))
+                world.setDynamicProperty(k, undefined);
+    }
+    catch (error) {
+        console.warn("Unused save data: " + error);
+    }
+}

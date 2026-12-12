@@ -2,17 +2,19 @@
 
 ## Release boundary
 
-The source plan explicitly prioritizes a smaller reliable bunker and staged shared systems before all eleven facility archetypes. Version 0.2.4 implements the command bunker and the fortified estate with simplified art and animation. It is not a claim that every acceptance criterion in the 59-section specification is complete.
+The source plan explicitly prioritizes a smaller reliable bunker and staged shared systems before all eleven facility archetypes. Version 0.3.0 ships two base plans and three specialised bunker layouts. See the [operations guide](PLAY_GUIDE.md#new-in-030) for their features and limits. It is not a claim that every acceptance criterion in the 59-section specification is complete.
 
 | Area | Current implementation | Remaining work |
 |---|---|---|
+| Site management | Cyan preview, persistent tiled terrain snapshots, resume and rollback of unfinished construction | Live-world block entity and fluid tests |
+| Operations | Owner permissions, timed live camera views, backup power, repair batches, ambient sound and PA | Multiplayer and device testing |
 | Foundation | BP/RP, pinned TypeScript/API pipeline, validation, packaging, source and tests | In-game import acceptance; CI |
 | Palette | 47 custom textured blocks, light state, seven items | Bespoke geometry for consoles, pipes, panels and readers; facility-specific palettes |
 | Modular construction | 48 binary templates, including five tunnel exits that use structure voids; 19 furnished room roles with working vanilla furniture; 9×7×9 rooms and halls on a 3×3 grid; 9-block floor spacing | Separate corner/T/cross/stair exports, large room families |
-| Bunker generation | 3–8 floors; guaranteed connected hall and core; each floor has a purpose with fixed rooms and a seeded pool | More varied topology; site preview; rollback/removal tooling |
+| Bunker generation | 3–8 floors; guaranteed connected hall and core; each floor has a purpose with fixed rooms and a seeded pool | More topology options and post-completion removal |
 | Terrain entrance | Surveyed site levelled by cut-and-fill earthworks, then buried under a seeded mountain with an overhung portal and open approach; five-wide split blast door; armoury of twelve armour stands in enchanted, trimmed suits dealt per bunker; solid rock encasement around every slab | Arbitrary rotations; trees and biome dressing on the mountain |
 | Doors | Stateful multi-block doors; entrance blast door whose two leaves part at a seam and slide sideways; 2-pixel, per-tick slide for room doors and shutters; reader clearance, obstruction handling | Articulated locking assemblies, distinct open/close sound layers |
-| Elevators | Clearance-controlled transfer pads with a rumbling ride, per-deck callouts, fade transfer, safe destination checks, emergency ladder | Cabin doors, physical shaft travel, freight variants |
+| Elevators | Clearance-controlled transfer pads with a rumbling ride, per-deck callouts, fade transfer, safe destination checks, emergency ladder | Physical shaft travel, freight variants |
 | Security | Horizontal three-beam grids across every hall, drawn as steady glowing lines, that raise the alarm on players and burn hostile mobs; alert/lockdown, sirens, flush ceiling alarm lamps, shutters; readers, consoles and lift panels set into walls and control columns | Local-response configuration UI; alarm/status console texture permutations |
 | Defence | Laser entity/model, aiming, solid glowing beam, local searches, cached targets, LOS, cooldown, modes, zones per facility (bunker: entrance, command, tunnel; estate: gate, perimeter, command, tunnel); laser and missile turrets placeable anywhere from spawn eggs | Native aggression adapter for neutral mobs, field performance measurements, richer animation/damage visuals |
 | Missiles | Missile turret entity and model, placed from its spawn egg; scripted missile with gentle homing, 10-block minimum range, 3-second reload, contact/proximity/wall detonation, hostile-only blast with no block damage; smoke and flame trail; tests | Missile turrets in generated facilities and their zone controls; in-game verification of flight and models |

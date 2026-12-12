@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 (2026-12-12)
+
+- Added the Pelagic station, Summit complex and Hidden laboratory. All five deployments support optional seeded connections and larger shared rooms.
+- Added a 12-second footprint preview, pause and owner-controlled block restoration for unfinished deployments. The snapshot is temporary and does not cover unrelated entities.
+- Added named access levels and revocation, timed camera views, a B1 generator, reserve power and equipment repair. Existing saves keep their card rules.
+- Added lift gates and deck indicators, original ventilation and machinery audio, reserve lamp pulses and periodic PA messages.
+- Added integration tests for deployment, recovery, world coverage, camera disconnects, authority changes, lift movement and blackouts. Bedrock acceptance remains pending.
+
 ## 0.2.4 (2026-12-12)
 
 - Deployment cancels when you move off the selected block during loading or when the pad fails to load. Unloaded distant exit candidates still allow a local escape route.

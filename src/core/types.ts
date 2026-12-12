@@ -30,7 +30,18 @@ export interface Exit {
   /** Ceiling lamps along the tunnel. */
   lamps: Vec[];
 }
+export type Design = "standard" | "ocean" | "alpine" | "research";
 export interface Facility {
+  design?: Design;
+  links?: Vec[];
+  sea?: number;
+  owner?: string;
+  members?: {id:string;name:string;level:number}[];
+  privateAccess?: boolean;
+  power?: {isolated:boolean;reserve:number;fault:boolean};
+  ambience?: boolean;
+  snapshot?: {tiles:Bounds[];captured:number;restoring?:boolean};
+
   schema: 1; id: string; type: FacilityType; dimension: string; seed: number;
   origin: Vec; bounds: Bounds; state: SecurityState; phase: "building" | "ready" | "failed";
   buildStep: number; doors: Door[]; floors: Floor[]; lasers: Laser[];

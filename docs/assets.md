@@ -1,6 +1,6 @@
 # Asset inventory
 
-Original generated assets shipped in 0.2.4. All visual/audio entries still require in-game acceptance.
+Original generated assets shipped in 0.3.0. All visual/audio entries still require in-game acceptance.
 
 | Identifier | Type | Implementation / use | Texture | Model | Animation | Sound |
 |---|---|---|---|---|---|---|
@@ -69,15 +69,16 @@ Original generated assets shipped in 0.2.4. All visual/audio entries still requi
 | `secretfacilities:blast_door_leaf` | Entity | Two blast door leaves that part at a central seam and slide sideways into the wall, present only while the entrance door travels | Shared blast door texture | Two bones of block-column cubes | Client-eased slide driven by a synced property | Blast door sounds |
 | `secretfacilities:turret_beam` | Particle | Turret shot: one emitter draws a solid glowing beam from muzzle to target | Original 16×16 soft glow, additive, unlit | Dense billboards placed along the shot | 0.32-second fade | Shared firing pulse |
 | `secretfacilities:laser_beam` | Particle | Tripwire grids: one emitter per sensor tick draws a steady, thin glowing red line from emitter to receiver | Shared soft glow, additive, unlit | Dense billboards placed along the beam | 0.34-second life, redrawn every 0.25 seconds | None |
+| `secretfacilities:site_marker` | Particle | Deployment footprint | Soft cyan glow | Billboard | 0.65 seconds | None |
 | `secretfacilities:laser_impact` | Particle | Hit flash and sparks | Shared soft glow, additive | Billboards with gravity | Up to 0.45 seconds | Shared firing pulse |
 | `secretfacilities:missile_exhaust` | Particle | Missile flame at the tail, emitted every tick of flight | Shared soft glow, additive | Billboards | 0.15 seconds | None |
 | `secretfacilities:missile_smoke` | Particle | Missile smoke trail that lingers and rises | Shared soft glow, blended grey | Growing billboards | Up to 1.4 seconds | None |
 
 ## Audio
 
-Twelve original mono WAV assets are mapped through `resource_pack/sounds/sound_definitions.json`.
+Fourteen original mono WAV assets are mapped through `resource_pack/sounds/sound_definitions.json`.
 
-`access_granted`, `access_denied`, `alarm_alert`, `alarm_lockdown`, `blast_door_movement`, `blast_door_warning`, `elevator_move`, `elevator_arrive`, `laser_turret_fire`, `warning_beep`, `destruction`, `missile_launch`.
+`access_granted`, `access_denied`, `alarm_alert`, `alarm_lockdown`, `blast_door_movement`, `blast_door_warning`, `elevator_move`, `elevator_arrive`, `laser_turret_fire`, `warning_beep`, `destruction`, `missile_launch`, `ventilation`, `machinery`.
 
 `warning_beep` is available for future countdown polish; the other sound events are wired to the shared systems. No third-party audio is included.
 
