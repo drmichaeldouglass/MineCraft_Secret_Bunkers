@@ -1,3 +1,5 @@
+import { resetCamera, tickSystems } from "./runtime/operations.js";
+import { discardSnapshot } from "./runtime/terrain.js";
 import { system, world } from "@minecraft/server";
 import { NS } from "./core/types.js";
 import { dirty, facilities, interrupted, load, save } from "./runtime/store.js";
@@ -24,8 +26,13 @@ world.afterEvents.worldLoad.subscribe(() => {
     try {
         load();
         for (const f of facilities.values())
-            if (f.phase === "ready" && f.destructionStep === undefined && f.state !== "DESTROYED")
+            if (f.phase === "ready" && f.destructionStep === undefined && f.state !== "DESTROYED") {
                 restoreDoors(f);
+                if (f.snapshot) {
+                    discardSnapshot(f);
+                    dirty.add(f.id);
+                }
+            }
     }
     catch (error) {
         report(error);
@@ -50,6 +57,13 @@ world.afterEvents.worldLoad.subscribe(() => {
     system.runInterval(safe(tickPlaced), 5);
     system.runInterval(safe(tickMissiles), 1);
     system.runInterval(safe(tickAlarms), 10);
+    system.runInterval(safe(tickSystems), 20);
+    world.afterEvents.playerSpawn.subscribe(({ player }) => { try {
+        resetCamera(player);
+    }
+    catch (error) {
+        report(error);
+    } });
     system.runInterval(safe(() => { for (const id of [...dirty]) {
         const f = facilities.get(id);
         if (f)
@@ -57,7 +71,7 @@ world.afterEvents.worldLoad.subscribe(() => {
         else
             dirty.delete(id);
     } }), 40);
-    console.warn("[Secret Facilities] 0.2.3 loaded. Creative inventory → Facility Deployment Device. /scriptevent secretfacilities:kit supplies a kit.");
+    console.warn("[Secret Facilities] 0.3.0 loaded. Creative inventory → Facility Deployment Device. /scriptevent secretfacilities:kit supplies a kit.");
 });
 system.afterEvents.scriptEventReceive.subscribe(event => {
     if (event.id !== NS + "kit")

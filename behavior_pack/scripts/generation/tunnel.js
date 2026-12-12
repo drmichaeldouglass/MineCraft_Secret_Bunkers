@@ -154,6 +154,8 @@ export function planTunnel(origin, site, defences) {
 /** Where a facility's escape tunnel comes out, for menus: "forest cabin 43 blocks south-east, at x, y, z". */
 export function escapeRoute(f) {
     const e = f.exit;
+    if (f.design === "ocean")
+        return "rear emergency dock";
     if (!e)
         return "hut behind the mountain";
     if (e.kind === "rock_face")

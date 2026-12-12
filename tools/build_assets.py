@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BP, RP = ROOT / "behavior_pack", ROOT / "resource_pack"
 NS = "secretfacilities:"
 # Pack version. Must match "version" in package.json, which names the packaged add-on.
-VERSION = [0, 2, 3]
+VERSION = [0, 3, 0]
 # Door frames per block of travel. Must match SUBSTEPS in src/runtime/security.ts.
 DOOR_SUBSTEPS = 8
 DOOR_PX = 16 // DOOR_SUBSTEPS
@@ -460,15 +460,28 @@ def door_leaf():
         "animation.secretfacilities.door_leaf.slide":{"loop":True,"bones":{
             "left":{"position":[f"-v.shown * {half}",0,0]},"right":{"position":[f"v.shown * {half}",0,0]}}}}})
 
+def footprint():
+    write(RP/"particles/site_marker.json",{"format_version":"1.10.0","particle_effect":{
+        "description":{"identifier":NS+"site_marker","basic_render_parameters":{"material":"particles_add","texture":"textures/particle/laser_glow"}},
+        "components":{"minecraft:emitter_rate_instant":{"num_particles":1},"minecraft:emitter_lifetime_once":{"active_time":0.05},
+        "minecraft:emitter_shape_point":{},"minecraft:particle_lifetime_expression":{"max_lifetime":0.65},
+        "minecraft:particle_appearance_billboard":{"size":[0.48,0.48],"facing_camera_mode":"lookat_xyz","uv":{"texture_width":16,"texture_height":16,"uv":[0,0],"uv_size":[16,16]}},
+        "minecraft:particle_appearance_tinting":{"color":[0.1,0.92,1,1]}}}})
+
 def sounds():
     definitions={}
     for name,duration in [("access_granted",0.22),("access_denied",0.3),("alarm_alert",1.8),("alarm_lockdown",1.8),
                           ("blast_door_movement",1.1),("blast_door_warning",0.7),("elevator_move",1.0),("elevator_arrive",0.5),
-                          ("laser_turret_fire",0.17),("warning_beep",0.18),("destruction",1.5),("missile_launch",0.9)]:
+                          ("laser_turret_fire",0.17),("warning_beep",0.18),("destruction",1.5),("missile_launch",0.9),("ventilation",5),("machinery",5)]:
         rate=22050; samples=[];rng=random.Random(name)
         for n in range(int(rate*duration)):
             t=n/rate; env=min(1,t*45)*min(1,(duration-t)*18)
-            if "alarm" in name: v=0.25*math.sin(2*math.pi*(550*t+60/(2*math.pi*1.8)*math.sin(2*math.pi*1.8*t)))
+            if name in ("ventilation","machinery"):
+                if not n: air=0
+                air=0.93*air+0.07*rng.uniform(-1,1)
+                freq=60 if name=="machinery" else 92
+                v=min(1,t*3,(duration-t)*3)*(air*0.35+0.07*math.sin(2*math.pi*freq*t)+0.04*math.sin(2*math.pi*(2*freq+1)*t))
+            elif "alarm" in name: v=0.25*math.sin(2*math.pi*(550*t+60/(2*math.pi*1.8)*math.sin(2*math.pi*1.8*t)))
             elif "movement" in name or "move" in name or name=="destruction":v=0.14*math.sin(2*math.pi*65*t)+rng.uniform(-0.13,0.13)
             elif "launch" in name:v=(0.2*rng.uniform(-1,1)+0.12*math.sin(2*math.pi*(140-60*t)*t))*(1-t/duration)**1.5
             elif "fire" in name:v=0.3*math.sin(2*math.pi*(1800*t-3600*t*t))*(1-t/duration)
@@ -1102,7 +1115,7 @@ def icon():
     for pack in [BP,RP]:save(im,pack/"pack_icon.png")
 
 def asset_inventory():
-    lines=["# Asset inventory", "", "Original generated assets shipped in 0.2.3. All visual/audio entries still require in-game acceptance.", "",
+    lines=["# Asset inventory", "", "Original generated assets shipped in 0.3.0. All visual/audio entries still require in-game acceptance.", "",
            "| Identifier | Type | Implementation / use | Texture | Model | Animation | Sound |",
            "|---|---|---|---|---|---|---|"]
     for name in BLOCKS:
@@ -1124,11 +1137,12 @@ def asset_inventory():
         "| `secretfacilities:blast_door_leaf` | Entity | Two blast door leaves that part at a central seam and slide sideways into the wall, present only while the entrance door travels | Shared blast door texture | Two bones of block-column cubes | Client-eased slide driven by a synced property | Blast door sounds |",
         "| `secretfacilities:turret_beam` | Particle | Turret shot: one emitter draws a solid glowing beam from muzzle to target | Original 16×16 soft glow, additive, unlit | Dense billboards placed along the shot | 0.32-second fade | Shared firing pulse |",
         "| `secretfacilities:laser_beam` | Particle | Tripwire grids: one emitter per sensor tick draws a steady, thin glowing red line from emitter to receiver | Shared soft glow, additive, unlit | Dense billboards placed along the beam | 0.34-second life, redrawn every 0.25 seconds | None |",
+        "| `secretfacilities:site_marker` | Particle | Deployment footprint | Soft cyan glow | Billboard | 0.65 seconds | None |",
         "| `secretfacilities:laser_impact` | Particle | Hit flash and sparks | Shared soft glow, additive | Billboards with gravity | Up to 0.45 seconds | Shared firing pulse |",
         "| `secretfacilities:missile_exhaust` | Particle | Missile flame at the tail, emitted every tick of flight | Shared soft glow, additive | Billboards | 0.15 seconds | None |",
         "| `secretfacilities:missile_smoke` | Particle | Missile smoke trail that lingers and rises | Shared soft glow, blended grey | Growing billboards | Up to 1.4 seconds | None |", "",
-        "## Audio", "", "Twelve original mono WAV assets are mapped through `resource_pack/sounds/sound_definitions.json`.", "",
-        "`access_granted`, `access_denied`, `alarm_alert`, `alarm_lockdown`, `blast_door_movement`, `blast_door_warning`, `elevator_move`, `elevator_arrive`, `laser_turret_fire`, `warning_beep`, `destruction`, `missile_launch`.", "",
+        "## Audio", "", "Fourteen original mono WAV assets are mapped through `resource_pack/sounds/sound_definitions.json`.", "",
+        "`access_granted`, `access_denied`, `alarm_alert`, `alarm_lockdown`, `blast_door_movement`, `blast_door_warning`, `elevator_move`, `elevator_arrive`, `laser_turret_fire`, `warning_beep`, `destruction`, `missile_launch`, `ventilation`, `machinery`.", "",
         "`warning_beep` is available for future countdown polish; the other sound events are wired to the shared systems. No third-party audio is included.", "",
         "## Structures", "", f"{2*len(ROOM_ROLES)+6+len(EXIT_KINDS)+ESTATE_TEMPLATES} authored/generated binary templates: {len(ROOM_ROLES)} furnished room roles (bedrooms, bunk rooms, lounges, mess halls, hydroponic farms, mining faces, workshops, labs and more) in north/south connector orientations, four hall/core modules, the surface entrance and its armoury, and {len(EXIT_KINDS)} secret tunnel exits under `secretfacilities:tunnel/` (utility shed, forest cabin, old well, hidden hatch and abandoned mine headframe). The fortified estate adds {ESTATE_TEMPLATES} under `secretfacilities:estate/`: a two-storey mansion over the estate's bunker (grand hall with the lift and emergency ladder, dining room, kitchen, library, a study that is the defence control room, four bedrooms and a gallery), a gatehouse, a three-bay garage, a helipad, a fountain, a generator house, a corner watchtower and a gate pillar. Rooms use vanilla furniture with block entity data for bed colours; exits use structure voids so the levelled ground around them stays in place. See `module_catalog.json`. Programmed overlays add doors, readers, controls, grids, shafts, the escape tunnel and its ladder shaft, turrets, the covering mountain and TNT demolition charges.", "",
         "## Other", "", "Both packs include an original 128×128 bunker icon and en_US names. Advanced control models, damaged turret models, directional animated doors, facility-specific palettes and cinematic particles are deferred."])
@@ -1136,14 +1150,14 @@ def asset_inventory():
     (ROOT/"docs/assets.md").write_text("\n".join(lines)+"\n")
 
 def main():
-    write(BP/"manifest.json",{"format_version":2,"header":{"name":"Secret Facilities BP","description":"Procedural command bunker and shared security systems · 0.2.3 alpha","uuid":BP_UUID,"version":VERSION,"min_engine_version":[1,21,90]},
+    write(BP/"manifest.json",{"format_version":2,"header":{"name":"Secret Facilities BP","description":"Procedural command bunker and shared security systems · 0.3.0 alpha","uuid":BP_UUID,"version":VERSION,"min_engine_version":[1,21,90]},
         "modules":[{"type":"data","uuid":"f0641e5f-71aa-4fe1-a0c0-c7e532c9e5b8","version":VERSION},
                    {"type":"script","language":"javascript","uuid":"c577c5f3-e17b-4e46-bdf9-3f6900947862","entry":"scripts/main.js","version":VERSION}],
         "dependencies":[{"uuid":RP_UUID,"version":VERSION},{"module_name":"@minecraft/server","version":"2.0.0"},{"module_name":"@minecraft/server-ui","version":"2.0.0"}]})
     write(RP/"manifest.json",{"format_version":2,"header":{"name":"Secret Facilities RP","description":"Original industrial pixel art, turret model, effects and sounds","uuid":RP_UUID,"version":VERSION,"min_engine_version":[1,21,90]},
         "modules":[{"type":"resources","uuid":"071c689c-24f6-45d4-8aaa-4843be1664cf","version":VERSION}]})
-    textures();turret();missile_turret();door_leaf();sounds();structures();loot_tables();icon();asset_inventory()
-    print(f"Built {len(BLOCKS)} blocks, {len(ITEMS)} items, {len(SPAWNABLE)} turret spawn eggs, {2*len(ROOM_ROLES)+6+len(EXIT_KINDS)+ESTATE_TEMPLATES} structure templates, turrets, missile, particles and 12 sounds.")
+    textures();turret();missile_turret();door_leaf();footprint();sounds();structures();loot_tables();icon();asset_inventory()
+    print(f"Built {len(BLOCKS)} blocks, {len(ITEMS)} items, {len(SPAWNABLE)} turret spawn eggs, {2*len(ROOM_ROLES)+6+len(EXIT_KINDS)+ESTATE_TEMPLATES} structure templates, turrets, missile, particles and 14 sounds.")
 
 if __name__=="__main__":main()
 

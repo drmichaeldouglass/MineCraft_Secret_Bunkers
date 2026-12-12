@@ -159,8 +159,9 @@ export function planTunnel(origin: Vec, site: ExitSite, defences: boolean): Tunn
     exit: { kind: site.kind, heading, ladder, facing, ground: site.ground ?? "minecraft:grass_block", passages, lamps } };
 }
 /** Where a facility's escape tunnel comes out, for menus: "forest cabin 43 blocks south-east, at x, y, z". */
-export function escapeRoute(f: { origin: Vec; exit?: Exit }): string {
+export function escapeRoute(f: { origin: Vec; exit?: Exit; design?: string }): string {
   const e = f.exit;
+  if(f.design==="ocean")return "rear emergency dock";
   if (!e) return "hut behind the mountain";
   if (e.kind === "rock_face") return EXITS.rock_face.label;
   const dx = e.ladder.x-(f.origin.x+13), dz = e.ladder.z-f.origin.z;

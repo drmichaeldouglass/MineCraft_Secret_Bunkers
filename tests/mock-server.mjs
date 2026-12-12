@@ -48,10 +48,26 @@ export const dimension={
   runCommand(command){commands.push(command);return {successCount:1};},
 };
 const signal={subscribe(){}};
-export const world={getDimension(){return dimension;},getAllPlayers(){return players;},getEntity(id){return entities.find(e=>e.id===id);},
+export const snapshots=new Map();
+export const world={getDynamicPropertyIds(){return [...properties.keys()];},getDimension(){return dimension;},getAllPlayers(){return players;},getEntity(id){return entities.find(e=>e.id===id);},
   getDynamicProperty(k){return properties.get(k);},setDynamicProperty(k,v){properties.set(k,v);},
   afterEvents:{entityDie:signal,entityLoad:signal,worldLoad:signal},
-  structureManager:{place(id,d,pos){
+  structureManager:{
+    createFromWorld(id,d,a,b,options){
+      if(options.includeEntities!==false||snapshots.has(id))throw Error("Invalid snapshot");
+      const values=new Map();
+      for(let x=a.x;x<=b.x;x++)for(let y=a.y;y<=b.y;y++)for(let z=a.z;z<=b.z;z++){
+        const k=[x,y,z].join(",");values.set(k,blocks.get(k));
+      }
+      snapshots.set(id,{a,values});
+    },
+    get(id){return snapshots.get(id);},delete(id){return snapshots.delete(id);},
+    place(id,d,pos){
+    if(snapshots.has(id)){
+      const {a,values}=snapshots.get(id);if(xyz(a)!==xyz(pos))throw Error("Wrong restore location");
+      for(const [k,v] of values)if(v===undefined)blocks.delete(k);else blocks.set(k,v);
+      return;
+    }
     const t=templates.get(id);if(!t)throw Error(`Unknown template ${id}`);let i=0;
     for(let x=0;x<t.size[0];x++)for(let y=0;y<t.size[1];y++)for(let z=0;z<t.size[2];z++){
       // -1 is a structure void: the block already in the world stays.
@@ -68,4 +84,4 @@ export function playerAt(location){return {id:"player1",typeId:"minecraft:player
   camera:{fade(){}},
   getComponent(){return {container:{size:1,getItem(){return {typeId:"secretfacilities:keycard_master"};}}};}};}
 export function finishBuild(){for(let i=0;i<1500&&tasks.size;i++){for(const work of [...tasks.values()])work();system.currentTick+=2;}if(tasks.size)throw Error("Build did not finish");}
-export function reset(){blocks.clear();properties.clear();players.length=0;entities.length=0;tasks.clear();explosions.length=0;particles.length=0;sounds.length=0;commands.length=0;system.currentTick=0;terrain.height=()=>80;terrain.water=()=>undefined;terrain.top=()=>"minecraft:grass_block";terrain.tree=()=>false;}
+export function reset(){snapshots.clear();blocks.clear();properties.clear();players.length=0;entities.length=0;tasks.clear();explosions.length=0;particles.length=0;sounds.length=0;commands.length=0;system.currentTick=0;terrain.height=()=>80;terrain.water=()=>undefined;terrain.top=()=>"minecraft:grass_block";terrain.tree=()=>false;}

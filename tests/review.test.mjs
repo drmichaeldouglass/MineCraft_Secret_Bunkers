@@ -1,10 +1,11 @@
+import { world } from "./mock-server.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { blocks, commands, dimension, entities, GameMode, playerAt, players, properties, reset, tasks } from "./mock-server.mjs";
 import { answers } from "./mock-ui.mjs";
 import { planBunker } from "../behavior_pack/scripts/generation/planner.js";
 import { build, holdSite, releaseStaleSites, siteAnchor } from "../behavior_pack/scripts/runtime/generation.js";
-import { debug, deployment } from "../behavior_pack/scripts/runtime/menus.js";
+import { debug, deployment, interact } from "../behavior_pack/scripts/runtime/menus.js";
 import { facilities, interrupted, load, save } from "../behavior_pack/scripts/runtime/store.js";
 import { requestDoor, restoreDoors, setSecurity, tickDoors, tickLasers, travel } from "../behavior_pack/scripts/runtime/security.js";
 
@@ -90,4 +91,81 @@ test("spectators neither trip laser grids nor hold doors open",()=>{
   entities.length=0;
   p.getGameMode=()=>GameMode.Survival;
   tickLasers();assert.equal(f.state,"ALERT");
+});
+test("a pending door restore survives a lockdown before its chunk is repainted",()=>{
+  const {f}=setup();f.phase="ready";facilities.set(f.id,f);
+  const door=f.doors.find(d=>d.kind==="security");door.open=false;f.doors=[door];
+  const at=[door.min.x,door.min.y,door.min.z].join(",");
+  blocks.set(at,{typeId:ns+"security_door",states:{[ns+"open"]:true}});
+  restoreDoors(f);setSecurity(f,"LOCKDOWN");tickDoors();
+  assert.equal(blocks.get(at).states[ns+"open"],false);
+});
+test("a stale resume menu cannot restart a completed build",async()=>{
+  const {f,p}=setup();f.id="stale";f.phase="failed";facilities.set(f.id,f);
+  answers.push(()=>{f.phase="ready";return {selection:3};});
+  await assert.rejects(deployment(p),/resume|interrupted/i);
+  assert.equal(f.phase,"ready");assert.equal(tasks.size,0);assert.equal(commands.length,0);
+});
+test("moving to a different site during loading cancels the survey and frees both areas",async()=>{
+  const {p}=setup();
+  answers.push({selection:0},{formValues:[0,false,6,"10"]}, {selection:1});
+  const get=dimension.getBlock;
+  let first=true;
+  dimension.getBlock=pos=>{if(first){first=false;p.location.x+=100;return undefined;}return get(pos);};
+  try{await assert.rejects(deployment(p),/moved|site/i);}finally{dimension.getBlock=get;}
+  assert.equal(tasks.size,0);assert.equal(commands.filter(c=>c.startsWith("tickingarea remove")).length,2);
+});
+test("saving a healthy facility preserves the index entry of an unreadable neighbour",()=>{
+  const {f}=setup();f.phase="ready";facilities.set(f.id,f);save(f);
+  properties.set(ns+"index",JSON.stringify([f.id,"unreadable"]));facilities.clear();load();
+  assert.equal(facilities.size,1);save(facilities.get(f.id));
+  assert.deepEqual(JSON.parse(properties.get(ns+"index")),[f.id,"unreadable"]);
+});
+test("lift checks the actual source pad, including height, and accepts its corner",async()=>{
+  const {f,p}=setup();f.phase="ready";facilities.set(f.id,f);
+  const [start,end]=f.floors;
+  const pad=(x,y,z)=>blocks.set([x,y,z].join(","),{typeId:ns+"elevator_pad",states:{}});
+  pad(13,end.y,13);pad(12,start.y,12);
+  for(const y of [end.y+1,end.y+2])blocks.set([13,y,13].join(","),{typeId:"minecraft:air",states:{}});
+  for(const offset of [{x:2,y:0},{x:0,y:3},{x:0,y:0}]){
+    p.location={...start.destination,x:start.destination.x+offset.x,y:start.destination.y+offset.y};
+    answers.push({selection:1});await assert.rejects(interact(p,start.panel),/pad/i);
+  }
+  p.location={x:12.1,y:start.y+1,z:12.1};answers.push({selection:1});
+  await interact(p,start.panel);assert.deepEqual(p.location,end.destination);
+});
+test("timed out deployments and resumes release both areas without starting work",async()=>{
+  for(const resume of [false,true]){
+    const {f,p}=setup();f.id="timeout";f.phase="failed";
+    if(resume){facilities.set(f.id,f);answers.push({selection:3});}
+    else answers.push({selection:0},{formValues:[0,false,6,"10"]});
+    const get=dimension.getBlock;
+    dimension.getBlock=()=>undefined;
+    try{await assert.rejects(deployment(p),/loading/i);}finally{dimension.getBlock=get;}
+    assert.equal(tasks.size,0);assert.equal(f.phase,"failed");
+    assert.equal(commands.filter(c=>c.startsWith("tickingarea remove")).length,2);
+    assert.deepEqual(JSON.parse(properties.get(ns+"held")),[]);
+  }
+});
+test("a failed checkpoint cannot leave a construction interval running",async()=>{
+  const {f,p}=setup();f.id="checkpoint";
+  await holdSite(dimension,f.id,f.type,f.origin,p);
+  build(f,p);
+  const write=world.setDynamicProperty;
+  world.setDynamicProperty=(key,value)=>{
+    if(key.startsWith(ns+f.id+":"))throw Error("Simulated write failure");
+    write(key,value);
+  };
+  try{for(let i=0;i<15;i++)for(const work of tasks.values())work();}
+  finally{world.setDynamicProperty=write;}
+  assert.equal(f.phase,"failed");assert.equal(tasks.size,0);
+  assert.deepEqual(JSON.parse(properties.get(ns+"held")),[]);
+});
+test("missing optional remote sites still allow the local rock-face exit",async()=>{
+  const {p}=setup(),get=dimension.getBlock;
+  dimension.getBlock=pos=>pos.z>50?undefined:get(pos);
+  answers.push({selection:0},{formValues:[0,false,6,"10"]},{canceled:true});
+  try{await deployment(p);}finally{dimension.getBlock=get;}
+  assert.equal(answers.length,0);assert.equal(tasks.size,0);
+  assert.deepEqual(JSON.parse(properties.get(ns+"held")),[]);
 });

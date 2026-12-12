@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0 (2026-12-12)
+
+- Added the Pelagic station, Summit complex and Hidden laboratory. All five deployments support optional seeded connections and larger shared rooms.
+- Added a 12-second footprint preview, pause and owner-controlled block restoration for unfinished deployments. The snapshot is temporary and does not cover unrelated entities.
+- Added named access levels and revocation, timed camera views, a B1 generator, reserve power and equipment repair. Existing saves keep their card rules.
+- Added lift gates and deck indicators, original ventilation and machinery audio, reserve lamp pulses and periodic PA messages.
+- Added integration tests for deployment, recovery, world coverage, camera disconnects, authority changes, lift movement and blackouts. Bedrock acceptance remains pending.
+
+## 0.2.4 (2026-12-12)
+
+- Deployment cancels when you move off the selected block during loading or when the pad fails to load. Unloaded distant exit candidates still allow a local escape route.
+- Only one player can resume interrupted construction at a time. A stale menu cannot restart a completed facility.
+- A failed checkpoint stops the construction task and releases the site even if saving the failure also fails. Saving a different facility preserves unreadable entries in the world index.
+- A lockdown or reader request during world load keeps the pending door repaint.
+- The lift checks the actual 3 × 3 pad on the selected panel's floor throughout the ride.
+- The build script runs the included TypeScript compiler directly so a fresh checkout can run the tests.
+
 ## 0.2.3 (2026-11-14)
 
 Fixes from a code review. Nothing new to build; existing worlds load unchanged.

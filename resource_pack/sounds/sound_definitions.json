@@ -72,6 +72,18 @@
       "sounds": [
         "sounds/secretfacilities/missile_launch"
       ]
+    },
+    "secretfacilities:ventilation": {
+      "category": "block",
+      "sounds": [
+        "sounds/secretfacilities/ventilation"
+      ]
+    },
+    "secretfacilities:machinery": {
+      "category": "block",
+      "sounds": [
+        "sounds/secretfacilities/machinery"
+      ]
     }
   }
 }

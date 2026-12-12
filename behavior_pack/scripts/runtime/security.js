@@ -2,7 +2,7 @@ import { EntityDamageCause, GameMode, system, world } from "@minecraft/server";
 import { defenceActive, mayOpen, segmentDistance } from "../core/rules.js";
 import { add, distance, inside, NS } from "../core/types.js";
 import { facilities, mark, save } from "./store.js";
-import { dim, fill, getClearance, lineClear, loaded, nearby, set, sound, tell, tripwire } from "./world.js";
+import { dim, fill, access, powered, lineClear, loaded, nearby, set, sound, tell, tripwire } from "./world.js";
 import { allowed } from "./defence.js";
 import { demolish } from "./destruct.js";
 import { EXITS } from "../generation/tunnel.js";
@@ -123,7 +123,7 @@ export function requestDoor(f, door, open) {
     const progress = running ? running.progress : (door.open ? travel(door) : 0);
     door.open = open;
     mark(f);
-    moving.set(key, { f, door, progress, target: open ? travel(door) : 0, repaint: false, started: false, leaf: running?.leaf, motion: running?.motion, hidden: running?.hidden });
+    moving.set(key, { f, door, progress, target: open ? travel(door) : 0, repaint: running?.repaint ?? false, started: false, leaf: running?.leaf, motion: running?.motion, hidden: running?.hidden });
     // A door already where it is asked to be does not move, so it gives no warning: an alert must not
     // sound the entrance's klaxon over a blast door that was shut all along.
     if (door.kind === "blast" && progress !== (open ? travel(door) : 0))
@@ -131,12 +131,14 @@ export function requestDoor(f, door, open) {
 }
 export function restoreDoors(f) {
     for (const door of f.doors) {
+        if (door.id.startsWith("lift_"))
+            door.open = true;
         const at = door.open ? travel(door) : 0;
         moving.set(`${f.id}:${door.id}`, { f, door, progress: at, target: at, repaint: true, started: true });
     }
 }
 export function toggleDoor(player, f, door) {
-    if (!mayOpen(f.state, getClearance(player), door.clearance)) {
+    if (!mayOpen(f.state, access(player, f), door.clearance)) {
         sound(f, "access_denied", door.min);
         tell(player, f.state === "LOCKDOWN" ? "Lockdown: command clearance required." : `Level ${door.clearance} keycard required.`);
         return;
@@ -173,7 +175,7 @@ export function tickDoors() {
         if (job.repaint) {
             // Saved open is the requested endpoint, not the position of an interrupted slide.
             // Restore an occupied closed doorway as open, then let the normal closure wait for it to clear.
-            if (job.progress === 0 && job.target === 0 && occupied(d, door))
+            if (job.progress === 0 && occupied(d, door))
                 job.progress = travel(door);
             if (usesLeaf(door)) {
                 // A leaf left over from a slide interrupted by a reload or unload.
@@ -246,6 +248,10 @@ export function setSecurity(f, state) {
         return;
     f.state = state;
     for (const door of f.doors) {
+        if (door.id.startsWith("lift_")) {
+            requestDoor(f, door, true);
+            continue;
+        }
         if (state === "SELF_DESTRUCT" || state === "DESTROYED")
             requestDoor(f, door, true);
         else if (state === "LOCKDOWN" || (state === "ALERT" && door.kind !== "shutter"))
@@ -340,11 +346,11 @@ export function tickLasers() {
     for (const f of facilities.values()) {
         if (f.retrofit?.length && f.phase === "ready" && nearby(f))
             retrofit(f);
-        if (f.phase !== "ready" || !f.lasersEnabled || f.state === "DESTROYED" || f.state === "SELF_DESTRUCT" || !nearby(f))
+        if (f.phase !== "ready" || !powered(f) || !f.lasersEnabled || f.state === "DESTROYED" || f.state === "SELF_DESTRUCT" || !nearby(f))
             continue;
         const d = dim(f), local = players.filter(p => p.dimension.id === f.dimension && inside(p.location, f.bounds, SENSOR_RANGE));
         // Reading clearance scans a whole inventory; do it once per tick, not once per beam.
-        const watched = local.filter(p => !spectating(p) && getClearance(p) < 4), mobs = new Map();
+        const watched = local.filter(p => !spectating(p) && access(p, f) < 4), mobs = new Map();
         for (const laser of f.lasers) {
             if (!local.some(p => distance(p.location, laser.a) < SENSOR_RANGE))
                 continue;
@@ -384,7 +390,7 @@ export function tickAlarms() {
         if (f.phase !== "ready" || !nearby(f))
             continue;
         const d = dim(f), alarm = f.state === "ALERT" || f.state === "LOCKDOWN" || f.state === "SELF_DESTRUCT";
-        const lit = alarm && system.currentTick % 40 < 20;
+        const lit = alarm ? system.currentTick % 40 < 20 : !!f.power && (f.power.isolated || f.power.fault) && system.currentTick % 80 < 10;
         for (const pos of f.lights)
             try {
                 const block = d.getBlock(pos);
@@ -401,7 +407,7 @@ export function tickAlarms() {
                 mark(f);
                 for (const p of world.getAllPlayers())
                     if (p.dimension.id === f.dimension && inside(p.location, f.bounds, 5))
-                        p.onScreenDisplay.setActionBar(`§cEVACUATE • ${f.countdown}s • B1 secret tunnel to the ${EXITS[f.exit?.kind ?? "rock_face"].label}`);
+                        p.onScreenDisplay.setActionBar(`§cEVACUATE • ${f.countdown}s • B1 secret tunnel to the ${f.design === "ocean" ? "rear dock" : EXITS[f.exit?.kind ?? "rock_face"].label}`);
             }
             else if (demolish(f)) {
                 for (const t of f.turrets) {

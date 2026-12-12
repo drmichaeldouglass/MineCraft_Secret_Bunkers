@@ -1,3 +1,5 @@
+import { capture, discardSnapshot } from "./terrain.js";
+import { additions } from "./design.js";
 import { BlockVolume, GameMode, system, world, type Block, type Dimension, type Player } from "@minecraft/server";
 import { add, intersects, NS, type Bounds, type ExitKind, type Facility, type Vec } from "../core/types.js";
 import { FLOOR_STEP, MODULE } from "../generation/planner.js";
@@ -8,6 +10,11 @@ import { itemFor, lootTable, PIECES, SLOTS, standTag } from "../generation/armou
 import { facilities, levelGrids, mark, save } from "./store.js";
 import { delay, dim, fill, loaded, report, set, tell } from "./world.js";
 const active=new Set<string>();
+const pauses=new Set<string>();
+export function pause(f:Facility):void {
+  if(!active.has(f.id))throw Error("Construction is no longer running.");
+  pauses.add(f.id);
+}
 type Operation=()=>void;
 const PAUSED="Build paused because its chunks unloaded. Return here and use Resume in the deployment device.";
 /** The ground a facility levels: the bunker's pad, or the estate's compound and its margin. */
@@ -124,6 +131,11 @@ function fittings(f:Facility):Operation[] {
  *  down to the deepest permitted fill, and lay a matching surface. */
 function earthworks(f:Facility):Operation[] {
   // Facilities deployed before levelling existed resume their build without it.
+  if(f.design==="ocean"){
+    const d=dim(f),p=(x:number,y:number,z:number)=>add(f.origin,{x,y,z});
+    return [()=>fill(d,p(5,0,-5),p(29,9,19),"steel_plate"),
+      ()=>fill(d,p(6,1,-4),p(28,8,18),"minecraft:air")];
+  }
   if(!f.ground)return [];
   const d=dim(f),o=f.origin,y=o.y,[top,under]=padMaterial(f.ground),ops:Operation[]=[],pad=padOf(f);
   const x0=o.x+pad.x0,x1=o.x+pad.x1,z1=o.z+pad.z1;
@@ -164,7 +176,7 @@ const COVERABLE=[...LOOSE,"minecraft:short_grass","minecraft:tall_grass","minecr
  *  column is built from just above the ground or a structure's roof; beyond it the skirts are only
  *  laid into air and water, so they drape over the surrounding terrain instead of cutting it. */
 function mountain(f:Facility):Operation[] {
-  if(!f.charges||f.type!=="bunker")return [];
+  if(f.design==="ocean"||!f.charges||f.type!=="bunker")return [];
   const d=dim(f),o=f.origin,[top,under]=padMaterial(f.ground??"minecraft:grass_block"),ops:Operation[]=[];
   const core=under==="minecraft:dirt"?"minecraft:stone":under,edge={ignoreChunkBoundErrors:true};
   const only={...edge,blockFilter:{includeTypes:COVERABLE}},rear=rearExit(f),passages=rear?[]:f.exit!.passages,store=f.armoury!==undefined;
@@ -270,7 +282,7 @@ function grounds(f:Facility):Operation[] {
  *  since one box round both would pass the game's 100-chunk limit for an estate. */
 function siteAreas(type:Facility["type"]):Box[] {
   const exits=exitCandidates(type==="estate"?ESTATE_SEARCH:undefined),xs=exits.map(c=>c.x),zs=exits.map(c=>c.z);
-  return [type==="estate"?ESTATE_PAD:PAD,{x0:Math.min(JUNCTION.x,...xs)-SITE,x1:Math.max(JUNCTION.x,...xs)+SITE,
+  return [type==="estate"?ESTATE_PAD:MOUNTAIN,{x0:Math.min(JUNCTION.x,...xs)-SITE,x1:Math.max(JUNCTION.x,...xs)+SITE,
     z0:Math.min(JUNCTION.z,...zs)-SITE,z1:Math.max(JUNCTION.z,...zs)+SITE}];
 }
 const LOAD_TICKS=300;
@@ -285,7 +297,7 @@ function heldSites():string[] {
 }
 /** Keep a deployment's whole site loaded with ticking areas, then wait until it is. Without them
  *  the far side of an estate lies beyond the default simulation distance and never loads, so the
- *  survey could never finish. Returns whether everything loaded in time. */
+ *  survey could never finish. Returns whether the required pad loaded in time. */
 export async function holdSite(d:Dimension,id:string,type:Facility["type"],origin:{x:number;z:number},player?:Player):Promise<boolean> {
   const areas=siteAreas(type).map(b=>({x0:origin.x+b.x0,x1:origin.x+b.x1,z0:origin.z+b.z0,z1:origin.z+b.z1}));
   // Recorded before the areas are added, so a world closed at any moment after still lets them go.
@@ -300,7 +312,8 @@ export async function holdSite(d:Dimension,id:string,type:Facility["type"],origi
     probes.push({x:Math.min(x,b.x1),y:0,z:Math.min(z,b.z1)});
   for(let waited=0;;waited+=10){
     if(probes.every(p=>loaded(d,p)))return true;
-    if(waited>=LOAD_TICKS)return false;
+    // Distant exit candidates are optional. The survey skips unloaded ones and build checks the chosen exit.
+    if(waited>=LOAD_TICKS)return probes.every(p=>!within(areas[0],p.x,p.z)||loaded(d,p));
     if(waited===0&&player?.isValid)player.onScreenDisplay.setActionBar("Loading the site…");
     await delay(10);
   }
@@ -318,14 +331,10 @@ export function releaseStaleSites(interrupted:string[]=[]):void {
   const d=world.getDimension("minecraft:overworld");
   for(const id of new Set([...heldSites(),...interrupted.filter(id=>/^\w+$/.test(id))]))releaseSite(d,id);
 }
-/** Start or resume construction on a site already held by holdSite, releasing it if the build
- *  cannot start. A build already under way keeps its site. */
-export function startBuild(f:Facility,player:Player):void {
-  try{build(f,player);}catch(error){if(!active.has(f.id))releaseSite(dim(f),f.id);throw error;}
-}
 export function build(f:Facility,player:Player):void {
   if(player.getGameMode()!==GameMode.Creative)throw Error("Deployment is Creative-only.");
   if(!player.isValid||player.dimension.id!==f.dimension)throw Error("Return to the facility dimension before starting construction.");
+  if(f.snapshot?.restoring||f.phase==="ready"||(f.owner&&player.id!==f.owner))throw Error("Cannot resume this construction.");
   if(active.has(f.id))throw Error("This facility is already being built.");
   if(facilities.size>=16&&!facilities.has(f.id))throw Error("This alpha supports at most 16 registered facilities per world.");
   for(const other of facilities.values())if(other.id!==f.id && other.dimension===f.dimension && intersects(f.bounds,other.bounds,8))throw Error("Another facility overlaps this site. Move farther away.");
@@ -334,7 +343,7 @@ export function build(f:Facility,player:Player):void {
   const pad=padOf(f),corners=[pad.x0,pad.x1].flatMap(x=>[pad.z0,pad.z1].map(z=>add(f.origin,{x,y:0,z})));
   if(!rearExit(f)){const l=f.exit!.ladder;for(const dx of [-SITE,SITE])for(const dz of [-SITE,SITE])corners.push(add(l,{x:dx,y:0,z:dz}));}
   if(!corners.every(c=>loaded(d,c)))throw Error("The full site, including the escape exit, must be loaded. Move closer or raise simulation distance, then retry.");
-  facilities.set(f.id,f);f.phase="building";save(f);active.add(f.id);
+
   // Level ground, then rock, then modules carved into it, then fittings, then the mountain over it all.
   const ops:Operation[]=[...earthworks(f),...encasement(f),...grounds(f)];
   ops.push(...f.modules.map(m=>()=>{
@@ -342,19 +351,35 @@ export function build(f:Facility,player:Player):void {
     if(!loaded(d,m.pos)||!loaded(d,add(m.pos,{x:size.x-1,y:size.y-1,z:size.z-1})))throw Error(PAUSED);
     world.structureManager.place(NS+(m.template.includes("/")?m.template:"bunker/"+m.template),d,m.pos,{includeEntities:false});
   }));
-  ops.push(...installations(f),...armoury(f),...mountain(f),...charges(f));
+  ops.push(...installations(f),...armoury(f),...mountain(f),...charges(f),...additions(f));
+  const previous=f.phase;
+  f.phase="building";
+  try{save(f);}catch(error){f.phase=previous;throw error;}
+  facilities.set(f.id,f);active.add(f.id);
   const task=system.runInterval(()=>{
     try{
+      if(pauses.delete(f.id))throw Error("Build paused. Use the device to resume or restore terrain.");
+      if(capture(f)){
+        if(player.isValid)player.onScreenDisplay.setActionBar("Saving terrain "+f.snapshot!.captured+"/"+f.snapshot!.tiles.length);
+        return;
+      }
       if(f.buildStep>=ops.length){
         f.phase="ready";levelGrids(f);save(f);active.delete(f.id);system.clearRun(task);releaseSite(d,f.id);
+        if(f.snapshot){discardSnapshot(f);mark(f);}
         // Messaging a departed player throws; a finished build must not fall into the failure path.
-        if(player.isValid)tell(player,f.type==="estate"?`§aEstate ready: ${f.id}. The gate faces north (−Z); use its reader with a keycard, then the reader at the mansion's front door.`
+        if(player.isValid)tell(player,f.design==="ocean"?"§aStation ready. Descend from the forward dock above the lobby.":f.type==="estate"?`§aEstate ready: ${f.id}. The gate faces north (−Z); use its reader with a keycard, then the reader at the mansion's front door.`
           :`§aBunker ready: ${f.id}. Entrance faces north (−Z). Use the outside reader with a keycard.`);
         return;
       }
       ops[f.buildStep]();f.buildStep++;mark(f);
       if(f.buildStep%15===0){save(f);if(player.isValid)player.onScreenDisplay.setActionBar(`Building Secret Facilities • ${Math.floor(f.buildStep/ops.length*100)}%`);}
-    }catch(error){f.phase="failed";save(f);active.delete(f.id);system.clearRun(task);releaseSite(d,f.id);report(error,player);}
+    }catch(error){
+      // Stop the task even if the storage error that interrupted construction persists.
+      if(!active.delete(f.id)){report(error,player);return;}
+      system.clearRun(task);f.phase="failed";mark(f);
+      try{save(f);}catch(saveError){report(saveError);}
+      releaseSite(d,f.id);report(error,player);
+    }
   },2);
   tell(player,`Building ${f.floors.length-1} floors. Stay near this site until construction finishes.`);
 }

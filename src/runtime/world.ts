@@ -58,3 +58,15 @@ export function turretBeam(d:Dimension,a:Vec,b:Vec):void {
   vars.setVector3("variable.span",span);vars.setFloat("variable.length",Math.hypot(span.x,span.y,span.z));
   try{d.spawnParticle(NS+"turret_beam",a,vars);d.spawnParticle(NS+"laser_impact",b);}catch{/* Unloaded. */}
 }
+
+/** Owner and named permissions override cards. Explicit revocation survives a switch back to public access. */
+export function access(player:Player,f:Facility):number {
+  if(!f.owner)return getClearance(player);
+  if(player.id===f.owner)return 5;
+  const entry=f.members?.find(m=>m.id===player.id);
+  if(entry)return entry.level;
+  return f.privateAccess?0:getClearance(player);
+}
+export function powered(f:Facility):boolean {
+  return !f.power||(!f.power.isolated&&!f.power.fault)||f.power.reserve>0;
+}

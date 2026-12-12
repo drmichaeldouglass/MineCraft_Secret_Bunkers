@@ -94,3 +94,21 @@ Record game version, content-log messages, seed, world coordinates and action se
 - With the default simulation distance (4 chunks), deploy a fortified estate. The action bar may show "Loading the site…" briefly; the confirmation must then appear. While it is open, `/tickingarea list` shows two areas named after the facility.
 - Cancel the confirmation and confirm `/tickingarea list` no longer shows them. Deploy again, build, and confirm they are removed once the estate is ready.
 - Interrupt an estate build (leave the world), reload, and resume with the deployment device. Construction must continue without pausing.
+
+## 0.2.4 manual regression checks
+
+- Walk onto another block while the site loads. Verify deployment cancels and both temporary areas disappear from `/tickingarea list`.
+- Open Resume on two clients for one interrupted build. Resume on one and accept the second form after completion. Check that construction runs once.
+- Save while a door is moving. Reload and trigger lockdown immediately. Check door appearance and collision after the doorway clears.
+- Ride from a corner of the cyan pad in both facilities. Step off during a second ride and check that transfer cancels.
+
+## 0.3.0 in-game acceptance
+
+Use disposable copies of a Bedrock world. Watch the content log in each case.
+
+1. Preview each site, check the marked corners and cancel. Confirm no blocks change and temporary ticking areas disappear.
+2. Place marked blocks and a filled chest. Pause halfway through an estate build, reload and restore. Compare terrain and chest contents, check for duplicate items and check ticking areas. Repeat while disconnecting during restoration.
+3. Swim around the Pelagic hull. Check for water ingress, ascend both ladders, then test the summit lookout and both lab floors. Inspect furniture along joined room walls with several seeds.
+4. Use two clients to grant, revoke, reconnect and test access with a higher card. Revoke during a live camera view. Disconnect while viewing and check that normal perspective returns.
+5. Block a lift gate, step off the pad, try two simultaneous rides and reload mid-ride. Check gate collision and deck indication.
+6. Isolate mains for two minutes. Check manual access and lift shutdown. Break the B1 panel, repair from another floor with one redstone dust and reconnect mains. Test the ambience toggle and PA on touch and controller.
