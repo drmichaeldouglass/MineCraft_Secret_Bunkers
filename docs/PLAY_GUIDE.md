@@ -2,7 +2,7 @@
 
 ## First launch
 
-Open `dist/Secret_Facilities_0.2.3.mcaddon` using Minecraft Bedrock 1.21.90+. Both packs must be activated on the world. The behavior pack declares its resource-pack dependency.
+Open `dist/Secret_Facilities_0.2.4.mcaddon` using Minecraft Bedrock 1.21.90+. Both packs must be activated on the world. The behavior pack declares its resource-pack dependency.
 
 Use a Creative test world with cheats enabled. The device and scanner deliberately refuse Survival use. Normal keycards, readers, consoles, elevators and alarms are available in Survival after deployment.
 
@@ -10,7 +10,7 @@ Get the starter kit with `/scriptevent secretfacilities:kit`, or use `/give @s s
 
 ## Place a bunker
 
-Choose open land. The surface portal is anchored to the top block ten blocks south of the player. Bunker rooms extend underneath this site; they are not restricted to existing caves. The entrance always faces north.
+Choose open land. Stay on the same block while the site loads. The surface portal is anchored to the top block ten blocks south of the player. Bunker rooms extend underneath this site; they are not restricted to existing caves. The entrance always faces north.
 
 Choose 3–8 underground floors, whether to include defences, where the secret escape tunnel comes up, and a seed. The default is five floors and an automatic exit. The confirmation shows the entrance, depth and footprint before any construction begins.
 

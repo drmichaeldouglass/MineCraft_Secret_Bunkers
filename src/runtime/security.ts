@@ -102,7 +102,7 @@ export function requestDoor(f:Facility,door:Door,open:boolean):void {
   // Reversing mid-travel resumes from where the leaf actually is.
   const progress=running?running.progress:(door.open?travel(door):0);
   door.open=open;mark(f);
-  moving.set(key,{f,door,progress,target:open?travel(door):0,repaint:false,started:false,leaf:running?.leaf,motion:running?.motion,hidden:running?.hidden});
+  moving.set(key,{f,door,progress,target:open?travel(door):0,repaint:running?.repaint??false,started:false,leaf:running?.leaf,motion:running?.motion,hidden:running?.hidden});
   // A door already where it is asked to be does not move, so it gives no warning: an alert must not
   // sound the entrance's klaxon over a blast door that was shut all along.
   if(door.kind==="blast"&&progress!==(open?travel(door):0))sound(f,"blast_door_warning",door.min);
@@ -140,7 +140,7 @@ export function tickDoors():void {
     if(job.repaint){
       // Saved open is the requested endpoint, not the position of an interrupted slide.
       // Restore an occupied closed doorway as open, then let the normal closure wait for it to clear.
-      if(job.progress===0&&job.target===0&&occupied(d,door))job.progress=travel(door);
+      if(job.progress===0&&occupied(d,door))job.progress=travel(door);
       if(usesLeaf(door)){
         // A leaf left over from a slide interrupted by a reload or unload.
         clearLeaves(d,f,door);job.leaf=undefined;job.hidden=false;

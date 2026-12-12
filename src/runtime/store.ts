@@ -6,7 +6,14 @@ export const dirty = new Set<string>();
 /** Facilities whose build was cut off by the world closing, found by the last load. */
 export const interrupted: string[] = [];
 export function mark(f: Facility): void { dirty.add(f.id); }
+function registeredIds():string[] {
+  const ids:unknown=JSON.parse(String(world.getDynamicProperty(INDEX)??"[]"));
+  if(!Array.isArray(ids)||!ids.every(id=>typeof id==="string"))throw Error("Invalid facility index");
+  return ids;
+}
 export function save(f: Facility): void {
+  // An unreadable snapshot may still be recoverable. Never drop its ID when saving another site.
+  const ids=registeredIds();
   const prefix = `secretfacilities:${f.id}`;
   const old = Number(world.getDynamicProperty(`${prefix}:bank`) ?? 0), bank=1-old;
   const text=JSON.stringify(f), count=Math.ceil(text.length/12000);
@@ -14,7 +21,7 @@ export function save(f: Facility): void {
   for(let i=0;i<count;i++) world.setDynamicProperty(`${prefix}:${bank}:${i}`,text.slice(i*12000,(i+1)*12000));
   world.setDynamicProperty(`${prefix}:${bank}:count`,count);
   world.setDynamicProperty(`${prefix}:bank`,bank);
-  world.setDynamicProperty(INDEX,JSON.stringify([...facilities.keys()]));
+  if(!ids.includes(f.id))world.setDynamicProperty(INDEX,JSON.stringify([...ids,f.id]));
   dirty.delete(f.id);
 }
 /** Bunkers built before horizontal grids had one vertical beam per floor, from an emitter in the
@@ -54,7 +61,7 @@ export function shrinkWindows(f: Facility): boolean {
   return true;
 }
 export function load(): void {
-  const ids=JSON.parse(String(world.getDynamicProperty(INDEX)??"[]")) as string[];
+  const ids=registeredIds();
   interrupted.length=0;
   for(const id of ids) {
     try {

@@ -1,10 +1,10 @@
 {
   "name": "secret-facilities",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node node_modules/typescript/bin/tsc -p tsconfig.json",
     "test": "npm run build && node --import ./tests/register.mjs --test tests/*.test.mjs",
     "assets": "python3 tools/build_assets.py",
     "validate": "python3 tools/validate.py",

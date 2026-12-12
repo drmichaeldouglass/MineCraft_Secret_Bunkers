@@ -285,7 +285,7 @@ function heldSites():string[] {
 }
 /** Keep a deployment's whole site loaded with ticking areas, then wait until it is. Without them
  *  the far side of an estate lies beyond the default simulation distance and never loads, so the
- *  survey could never finish. Returns whether everything loaded in time. */
+ *  survey could never finish. Returns whether the required pad loaded in time. */
 export async function holdSite(d:Dimension,id:string,type:Facility["type"],origin:{x:number;z:number},player?:Player):Promise<boolean> {
   const areas=siteAreas(type).map(b=>({x0:origin.x+b.x0,x1:origin.x+b.x1,z0:origin.z+b.z0,z1:origin.z+b.z1}));
   // Recorded before the areas are added, so a world closed at any moment after still lets them go.
@@ -300,7 +300,8 @@ export async function holdSite(d:Dimension,id:string,type:Facility["type"],origi
     probes.push({x:Math.min(x,b.x1),y:0,z:Math.min(z,b.z1)});
   for(let waited=0;;waited+=10){
     if(probes.every(p=>loaded(d,p)))return true;
-    if(waited>=LOAD_TICKS)return false;
+    // Distant exit candidates are optional. The survey skips unloaded ones and build checks the chosen exit.
+    if(waited>=LOAD_TICKS)return probes.every(p=>!within(areas[0],p.x,p.z)||loaded(d,p));
     if(waited===0&&player?.isValid)player.onScreenDisplay.setActionBar("Loading the site…");
     await delay(10);
   }
@@ -318,11 +319,6 @@ export function releaseStaleSites(interrupted:string[]=[]):void {
   const d=world.getDimension("minecraft:overworld");
   for(const id of new Set([...heldSites(),...interrupted.filter(id=>/^\w+$/.test(id))]))releaseSite(d,id);
 }
-/** Start or resume construction on a site already held by holdSite, releasing it if the build
- *  cannot start. A build already under way keeps its site. */
-export function startBuild(f:Facility,player:Player):void {
-  try{build(f,player);}catch(error){if(!active.has(f.id))releaseSite(dim(f),f.id);throw error;}
-}
 export function build(f:Facility,player:Player):void {
   if(player.getGameMode()!==GameMode.Creative)throw Error("Deployment is Creative-only.");
   if(!player.isValid||player.dimension.id!==f.dimension)throw Error("Return to the facility dimension before starting construction.");
@@ -334,7 +330,7 @@ export function build(f:Facility,player:Player):void {
   const pad=padOf(f),corners=[pad.x0,pad.x1].flatMap(x=>[pad.z0,pad.z1].map(z=>add(f.origin,{x,y:0,z})));
   if(!rearExit(f)){const l=f.exit!.ladder;for(const dx of [-SITE,SITE])for(const dz of [-SITE,SITE])corners.push(add(l,{x:dx,y:0,z:dz}));}
   if(!corners.every(c=>loaded(d,c)))throw Error("The full site, including the escape exit, must be loaded. Move closer or raise simulation distance, then retry.");
-  facilities.set(f.id,f);f.phase="building";save(f);active.add(f.id);
+
   // Level ground, then rock, then modules carved into it, then fittings, then the mountain over it all.
   const ops:Operation[]=[...earthworks(f),...encasement(f),...grounds(f)];
   ops.push(...f.modules.map(m=>()=>{
@@ -343,6 +339,10 @@ export function build(f:Facility,player:Player):void {
     world.structureManager.place(NS+(m.template.includes("/")?m.template:"bunker/"+m.template),d,m.pos,{includeEntities:false});
   }));
   ops.push(...installations(f),...armoury(f),...mountain(f),...charges(f));
+  const previous=f.phase;
+  f.phase="building";
+  try{save(f);}catch(error){f.phase=previous;throw error;}
+  facilities.set(f.id,f);active.add(f.id);
   const task=system.runInterval(()=>{
     try{
       if(f.buildStep>=ops.length){
@@ -354,7 +354,13 @@ export function build(f:Facility,player:Player):void {
       }
       ops[f.buildStep]();f.buildStep++;mark(f);
       if(f.buildStep%15===0){save(f);if(player.isValid)player.onScreenDisplay.setActionBar(`Building Secret Facilities • ${Math.floor(f.buildStep/ops.length*100)}%`);}
-    }catch(error){f.phase="failed";save(f);active.delete(f.id);system.clearRun(task);releaseSite(d,f.id);report(error,player);}
+    }catch(error){
+      // Stop the task even if the storage error that interrupted construction persists.
+      if(!active.delete(f.id)){report(error,player);return;}
+      system.clearRun(task);f.phase="failed";mark(f);
+      try{save(f);}catch(saveError){report(saveError);}
+      releaseSite(d,f.id);report(error,player);
+    }
   },2);
   tell(player,`Building ${f.floors.length-1} floors. Stay near this site until construction finishes.`);
 }

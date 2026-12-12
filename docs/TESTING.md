@@ -94,3 +94,10 @@ Record game version, content-log messages, seed, world coordinates and action se
 - With the default simulation distance (4 chunks), deploy a fortified estate. The action bar may show "Loading the site…" briefly; the confirmation must then appear. While it is open, `/tickingarea list` shows two areas named after the facility.
 - Cancel the confirmation and confirm `/tickingarea list` no longer shows them. Deploy again, build, and confirm they are removed once the estate is ready.
 - Interrupt an estate build (leave the world), reload, and resume with the deployment device. Construction must continue without pausing.
+
+## 0.2.4 manual regression checks
+
+- Walk onto another block while the site loads. Verify deployment cancels and both temporary areas disappear from `/tickingarea list`.
+- Open Resume on two clients for one interrupted build. Resume on one and accept the second form after completion. Check that construction runs once.
+- Save while a door is moving. Reload and trigger lockdown immediately. Check door appearance and collision after the doorway clears.
+- Ride from a corner of the cyan pad in both facilities. Step off during a second ride and check that transfer cancels.

@@ -5,7 +5,7 @@ import { planBunker } from "../generation/planner.js";
 import { planEstate } from "../generation/estate.js";
 import { escapeRoute } from "../generation/tunnel.js";
 import { facilities, mark, save } from "./store.js";
-import { estateOriginAt, exitSite, holdSite, originAt, releaseSite, siteAnchor, startBuild } from "./generation.js";
+import { estateOriginAt, exitSite, holdSite, originAt, releaseSite, siteAnchor, build } from "./generation.js";
 import { abortDestruct, armDestruct, requestDoor, setSecurity, toggleDoor } from "./security.js";
 import { charges } from "./destruct.js";
 import { delay, dim, fade, findFacility, getClearance, report, shake, sound, tell } from "./world.js";
@@ -36,15 +36,32 @@ export function giveKit(player:Player):void {
   }
   tell(player,"Deployment device, scanner, keycards and turret spawn eggs supplied. Keep only the card you want to test in your inventory.");
 }
+const resuming=new Set<string>();
+const loadError="The site did not finish loading. Move closer or free unused ticking areas and retry.";
+async function resume(player:Player,f:Facility):Promise<void> {
+  // Two players can have the same form open. Only one may acquire or release this site's areas.
+  if(f.phase!=="failed"||resuming.has(f.id))throw Error("This build is no longer available to resume.");
+  const d=dim(f);
+  resuming.add(f.id);
+  let started=false;
+  try{
+    if(!await holdSite(d,f.id,f.type,f.origin,player))throw Error(loadError);
+    if(!player.isValid||findFacility(player)!==f)throw Error("Return to the interrupted construction site.");
+    build(f,player);started=true;
+  }finally{
+    resuming.delete(f.id);
+    if(!started)releaseSite(d,f.id);
+  }
+}
 export async function deployment(player:Player):Promise<void> {
   creative(player);
   const f=findFacility(player);
-  const form=new ActionFormData().title("SECRET FACILITIES").body("Command bunker and fortified estate • 0.2.3 alpha\n\nDeploy on dry land. A facility replaces blocks across its site. Use a test world or a backup.\n\nOther facility archetypes are planned for later stages.")
+  const form=new ActionFormData().title("SECRET FACILITIES").body("Command bunker and fortified estate • 0.2.4 alpha\n\nDeploy on dry land. A facility replaces blocks across its site. Use a test world or a backup.\n\nOther facility archetypes are planned for later stages.")
     .button("Deploy command bunker").button("Deploy fortified estate").button("Get development kit");
   if(f?.phase==="failed")form.button("Resume interrupted construction");
   const answer=await form.show(player);if(answer.canceled)return;creative(player);
   if(answer.selection===2){giveKit(player);return;}
-  if(answer.selection===3&&f){await holdSite(dim(f),f.id,f.type,f.origin,player);startBuild(f,player);return;}
+  if(answer.selection===3&&f){await resume(player,f);return;}
   if(answer.selection===0||answer.selection===1)await configure(player,answer.selection===0?"bunker":"estate");
 }
 /** Floors, defences, escape exit and seed for a new facility, then the surveyed site to confirm. */
@@ -64,9 +81,16 @@ async function configure(player:Player,type:FacilityType):Promise<void> {
   if(player.dimension.id!=="minecraft:overworld")throw Error("Choose an Overworld surface site.");
   const id=`sf_${Date.now().toString(36)}_${Math.floor(Math.random()*9999)}`,d=player.dimension;
   // The site is held loaded from the survey until construction ends; every other way out lets it go.
-  await holdSite(d,id,type,siteAnchor(player,type),player);
+  const anchor=siteAnchor(player,type);
   let started=false;
-  try{started=await survey(player,type,id,seed,levels,defences,preference);}
+  try{
+    if(!await holdSite(d,id,type,anchor,player))throw Error(loadError);
+    if(!player.isValid||player.dimension.id!==d.id)throw Error("Return to the original deployment site.");
+    creative(player);
+    const here=siteAnchor(player,type);
+    if(here.x!==anchor.x||here.z!==anchor.z)throw Error("You moved while the site loaded. Deploy again here.");
+    started=await survey(player,type,id,seed,levels,defences,preference);
+  }
   finally{if(!started)releaseSite(d,id);}
 }
 /** Survey the held site, confirm the plan with the player and start construction. Returns whether it started. */
@@ -88,22 +112,27 @@ async function survey(player:Player,type:FacilityType,id:string,seed:number,leve
   if(confirm.canceled||confirm.selection!==1)return false;creative(player);
   if(!player.isValid||player.dimension.id!==plan.dimension)throw Error("Return to the confirmed site in its original dimension. Deploy again here.");
   if(distance(player.location,start)>16)throw Error("You moved away from the confirmed site. Deploy again here.");
-  startBuild(plan,player);return true;
+  build(plan,player);return true;
 }
 async function elevator(player:Player,f:Facility,pos:Vec):Promise<void> {
   check(player,f,pos,1);
   if(f.state==="DESTROYED")throw Error("Elevators are offline. Use the emergency ladder or the B1 secret tunnel.");
   if(f.state==="LOCKDOWN"&&getClearance(player)<4)throw Error("Elevators require command clearance during lockdown.");
-  const current=f.floors.reduce((a,b)=>Math.abs(a.y-player.location.y)<Math.abs(b.y-player.location.y)?a:b);
+  const current=f.floors.find(floor=>key(floor.panel)===key(pos))!;
   const menu=new ActionFormData().title("FACILITY ELEVATOR").body(`Current: ${current.name}\nStand on the cyan pad. Emergency ladder: east side of the lobby.`);
   for(const floor of f.floors)menu.button(`${floor.name}\nLevel ${floor.clearance} clearance`);
   const response=await menu.show(player);if(response.canceled||response.selection===undefined)return;
   const dest=f.floors[response.selection];if(!dest)return;check(player,f,pos,dest.clearance);
   if(f.state==="LOCKDOWN"&&getClearance(player)<4)throw Error("Lockdown engaged while you were selecting a floor.");
-  if(Math.abs(player.location.x-current.destination.x)>2.5||Math.abs(player.location.z-current.destination.z)>2.5)throw Error("Step onto the cyan elevator pad and try again.");
+  const onPad=()=>{
+    const {x,y,z}=player.location;
+    return Math.floor(y)===current.y+1&&Math.abs(Math.floor(x)-Math.floor(current.destination.x))<=1&&
+      Math.abs(Math.floor(z)-Math.floor(current.destination.z))<=1&&
+      dim(f).getBlock({x:Math.floor(x),y:current.y,z:Math.floor(z)})?.typeId===NS+"elevator_pad";
+  };
+  if(!onPad())throw Error("Step onto the cyan elevator pad and try again.");
   const from=f.floors.indexOf(current),to=response.selection,step=to>from?1:-1,passing=Math.abs(to-from);
   if(passing===0){tell(player,`Already at ${dest.name}.`);return;}
-  const onPad=()=>Math.abs(player.location.x-current.destination.x)<=2.5&&Math.abs(player.location.z-current.destination.z)<=2.5;
   // The car rumbles, each deck is called out as it passes, then the transfer hides behind a fade.
   sound(f,"elevator_move",pos);
   const hold=Math.max(6,Math.min(14,Math.round(48/passing)));
